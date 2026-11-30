@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"> 
+<meta name="viewport" content="width=device-width, initial-scale=1"> 
+<title>Mercato Unico</title>
+<style>
+
+* { box-sizing: border-box; }                                  
+body { margin: 0; font-family: Verdana, Arial, sans-serif; background: #f2f4f7; color: #1b2430; }
+button { font: inherit; cursor: pointer; }                      
+
+header { background: #14213d; color: #fff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px; }
+header h1 { margin: 0; font-size: 1.3rem; }
+#cerca { flex: 1; min-width: 180px; padding: 10px; border: 0; border-radius: 4px; font: inherit; }
+.btnCarrello { background: #f4a300; border: 0; border-radius: 4px; padding: 10px 14px; font-weight: bold; }
+.tabs { background: #1f3358; padding: 6px 20px; }
+.tabs button { background: none; border: 0; color: #fff; padding: 8px 14px; border-bottom: 3px solid transparent; }
+.tabs button.attivo { border-bottom-color: #f4a300; font-weight: bold; }
+
+.layout { display: flex; gap: 20px; padding: 20px; align-items: flex-start; }
+main { flex: 1; min-width: 0; }
+.griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; } 
+.card { background: #fff; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 6px; border: 1px solid #dde1e7; }
+.card .img { font-size: 3.5rem; text-align: center; background: #eef1f5; border-radius: 4px; padding: 14px 0; }
+.card h3 { margin: 4px 0 0; font-size: 1rem; }
+.card p { margin: 0; font-size: .85rem; color: #55606e; flex: 1; }
+.cat { font-size: .75rem; color: #0b6e99; }
+.prezzo { font-weight: bold; font-size: 1.1rem; }
+.btnAgg { background: #f4a300; border: 0; border-radius: 4px; padding: 9px; font-weight: bold; }
+
+#carrello { width: 330px; background: #fff; border: 1px solid #dde1e7; border-radius: 6px; padding: 14px; position: sticky; top: 10px; }
+#carrello h2 { margin: 0 0 10px; font-size: 1.1rem; }
+.riga { border-bottom: 1px solid #e5e8ec; padding: 8px 0; font-size: .85rem; }
+.riga button { width: 26px; height: 26px; border: 1px solid #aab; background: #fff; border-radius: 4px; }
+.totale { font-size: 1.2rem; font-weight: bold; margin: 12px 0; }
+.btnCassa { width: 100%; background: #14213d; color: #fff; border: 0; border-radius: 4px; padding: 11px; }
+
+.overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); align-items: center; justify-content: center; padding: 14px; overflow: auto; z-index: 5; }
+.finestra { background: #fff; border-radius: 6px; padding: 20px; width: 100%; max-width: 460px; max-height: 95vh; overflow: auto; }
+.finestra label { display: block; margin-top: 10px; font-size: .85rem; }
+.finestra input { width: 100%; padding: 9px; border: 1px solid #aab; border-radius: 4px; font: inherit; }
+.errore { color: #b00020; font-size: .85rem; margin-top: 8px; }
+.azioni { display: flex; gap: 10px; margin-top: 16px; }
+.azioni button { flex: 1; padding: 10px; border-radius: 4px; border: 1px solid #14213d; background: #fff; }
+.azioni button.primario { background: #14213d; color: #fff; }
+.scontrino td { padding: 3px 0; font-size: .85rem; }
+
+@media (max-width: 860px) {
+  .layout { display: block; }
+  #carrello { position: fixed; top: 0; right: 0; bottom: 0; width: 88%; max-width: 360px; overflow: auto; z-index: 4; transform: translateX(105%); transition: transform .25s; }
+  #carrello.aperto { transform: translateX(0); }
+}
+
+@media print {
+  body > *:not(#ovScontrino) { display: none !important; }       
+  #ovScontrino { display: block !important; position: static; background: none; padding: 0; }
+  #ovScontrino .finestra { max-width: none; max-height: none; }
+  #ovScontrino .azioni { display: none; }                         
+}
+</style>
+</head>
+<body>
+<header> <!-- barra superiore -->
+  <h1>Mercato Unico</h1>
+  <input id="cerca" type="text" placeholder="Cerca un prodotto" oninput="disegnaCatalogo()"> <!-- ricerca mentre si scrive -->
+  <button class="btnCarrello" onclick="mostraCarrello()">Basket (<span id="badge">0</span>)</button>
+</header>
+<div class="tabs"> <!-- filtri food / non food -->
+  <button id="t_tutti" class="attivo" onclick="imposta('tutti')">Tutti</button>
+  <button id="t_food" onclick="imposta('food')">Food</button>
+  <button id="t_nonfood" onclick="imposta('nonfood')">Non food</button>
+</div>
+<div class="layout">
+  <main>
+    <div id="msg" class="errore"></div> <!-- messaggi di errore di caricamento -->
+    <div id="catalogo" class="griglia">Caricamento prodotti in corso...</div> <!-- qui vanno le card -->
+  </main>
+  <aside id="carrello"> <!-- basket -->
+    <h2>Il tuo basket</h2>
+    <div id="righe"></div>
+    <div class="totale">Totale: <span id="totale">0,00 €</span></div>
+    <button class="btnCassa" onclick="apriCassa()">Vai alla cassa</button>
+  </aside>
+</div>
+
+<div id="ovDati" class="overlay"> <!-- finestra dati personali -->
+  <div class="finestra">
+    <h2>I tuoi dati</h2>
+    <label>Nome <input id="d_nome" type="text"></label>
+    <label>Cognome <input id="d_cognome" type="text"></label>
+    <label>Email <input id="d_email" type="text"></label>
+    <label>Indirizzo <input id="d_indirizzo" type="text"></label>
+    <label>Città <input id="d_citta" type="text"></label>
+    <div id="d_errore" class="errore"></div>
+    <div class="azioni">
+      <button onclick="chiudi('ovDati')">Annulla</button>
+      <button class="primario" onclick="generaScontrino()">Genera scontrino</button>
+    </div>
+  </div>
+</div>
+
+<div id="ovScontrino" class="overlay"> <!-- finestra scontrino -->
+  <div class="finestra">
+    <div id="contenutoScontrino"></div>
+    <div class="azioni">
+      <button onclick="chiudi('ovScontrino')">Chiudi</button>
+      <button class="primario" onclick="window.print()">Salva come PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var prodotti = [];        // elenco unico di tutti i prodotti (food + non food)
+var carrello = [];        // righe del basket: oggetti {id, q}
+var filtroTipo = "tutti"; // filtro attivo: tutti / food / nonfood
+var caricati = 0;         // quanti file remoti sono stati letti (0, 1 o 2)
+var errori = "";          // testo con gli errori di caricamento
+
+// Legge un file remoto con XMLHttpRequest (schema del codice fornito) e passa il testo alla funzione quandoPronto
+function leggiFile(url, quandoPronto) {
+  var richiesta = new XMLHttpRequest();          // crea l'oggetto XHR
+  richiesta.onreadystatechange = function() {    // eseguita a ogni cambio di stato
+    if (this.readyState == 4) {                  // 4 = risposta completata
+      if (this.status == 200) {                  // 200 = richiesta riuscita
+        quandoPronto(this.responseText);         // passo la risposta come stringa
+      } else {
+        errori += "Impossibile leggere " + url + ". "; // segno l'errore
+      }
+      caricati++;                                // un file in più è terminato
+      if (caricati == 2) { mostra(); }           // entrambi terminati: disegno la pagina
+    }
+  };
+  richiesta.open("GET", url, true);              // prepara la richiesta asincrona
+  richiesta.send();                              // invia la richiesta
+}
+
+// Trasforma il JSON dei prodotti food in oggetti e li aggiunge all'elenco
+function leggiJson(testo) {
+  var dati = JSON.parse(testo);                  // da stringa a oggetto (come nel PDF)
+  var i;                                         // contatore del ciclo
+  for (i = 0; i < dati.prodotti.length; i++) {   // scorre i prodotti del file
+    var p = dati.prodotti[i];                    // prodotto corrente
+    prodotti.push({ id: p.id, nome: p.nome, cat: p.categoria, prezzo: p.prezzo, unita: p.unita, desc: p.descrizione, emoji: p.emoji, tipo: "food" }); // lo aggiunge
+  }
+}
+
+// Restituisce il testo contenuto in un tag, usando solo funzioni su stringhe (vedi avviso)
+function leggiTag(blocco, tag) {
+  var apertura = "<" + tag + ">";                // es. <nome>
+  var chiusura = "</" + tag + ">";               // es. </nome>
+  var inizio = blocco.indexOf(apertura);         // posizione dell'apertura
+  var fine = blocco.indexOf(chiusura);           // posizione della chiusura
+  if (inizio == -1 || fine == -1) { return ""; } // tag mancante: testo vuoto
+  return blocco.substring(inizio + apertura.length, fine); // testo tra i due tag
+}
+
+// Trasforma l'XML (arrivato come responseText) in oggetti prodotto
+function leggiXml(testo) {
+  var posizione = 0;                             // da dove cercare il prossimo prodotto
+  while (true) {                                 // ciclo fino a break
+    var inizio = testo.indexOf("<prodotto>", posizione); // inizio del prodotto
+    if (inizio == -1) { break; }                 // nessun altro prodotto: esco
+    var fine = testo.indexOf("</prodotto>", inizio);     // fine del prodotto
+    if (fine == -1) { break; }                   // XML incompleto: esco
+    var b = testo.substring(inizio, fine);       // blocco di testo del singolo prodotto
+    prodotti.push({ id: leggiTag(b, "id"), nome: leggiTag(b, "nome"), cat: leggiTag(b, "categoria"), prezzo: parseFloat(leggiTag(b, "prezzo")), unita: leggiTag(b, "unita"), desc: leggiTag(b, "descrizione"), emoji: leggiTag(b, "emoji"), tipo: "nonfood" }); // aggiunge
+    posizione = fine + 11;                       // 11 = lunghezza di </prodotto>
+  }
+}
+
+// Formatta un numero come prezzo: 1234.5 -> 1.234,50 €
+function euro(n) {
+  var parti = n.toFixed(2).split(".");           // separa interi e decimali
+  var interi = parti[0];                         // parte intera
+  var fuori = "";                                // parte intera già formattata
+  while (interi.length > 3) {                    // finché restano più di 3 cifre
+    fuori = "." + interi.substring(interi.length - 3) + fuori; // aggiunge gruppo da 3 cifre
+    interi = interi.substring(0, interi.length - 3);           // toglie il gruppo
+  }
+  return interi + fuori + "," + parti[1] + " €"; // compone il prezzo
+}
+
+// Protegge il testo scritto dall'utente prima di metterlo in innerHTML
+function pulisci(t) {
+  return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// Cerca un prodotto tramite il suo id
+function trova(id) {
+  var i;
+  for (i = 0; i < prodotti.length; i++) {        // scorre l'elenco
+    if (prodotti[i].id == id) { return prodotti[i]; } // trovato
+  }
+  return null;                                   // non trovato
+}
+
+// Avvio dopo la lettura dei due file
+function mostra() {
+  document.getElementById("msg").innerHTML = errori; // mostra eventuali errori
+  disegnaCatalogo();                             // disegna le card
+}
+
+// Cambia filtro food / non food
+function imposta(tipo) {
+  filtroTipo = tipo;                             // salva il filtro
+  document.getElementById("t_tutti").className = (tipo == "tutti") ? "attivo" : "";     // evidenzia la scheda attiva
+  document.getElementById("t_food").className = (tipo == "food") ? "attivo" : "";
+  document.getElementById("t_nonfood").className = (tipo == "nonfood") ? "attivo" : "";
+  disegnaCatalogo();                             // aggiorna le card
+}
+
+// Disegna le card applicando filtro e ricerca
+function disegnaCatalogo() {
+  var q = document.getElementById("cerca").value.toLowerCase(); // testo cercato
+  var h = "";                                    // html delle card
+  var i;
+  for (i = 0; i < prodotti.length; i++) {        // scorre tutti i prodotti
+    var p = prodotti[i];
+    if (filtroTipo != "tutti" && p.tipo != filtroTipo) { continue; }                 // scarta per tipo
+    if ((p.nome + " " + p.cat + " " + p.desc).toLowerCase().indexOf(q) == -1) { continue; } // scarta per ricerca
+    h += '<div class="card"><div class="img">' + p.emoji + '</div><span class="cat">' + p.cat + '</span><h3>' + p.nome + '</h3><p>' + p.desc + '</p><div class="prezzo">' + euro(p.prezzo) + ' / ' + p.unita + '</div><button class="btnAgg" onclick="aggiungi(\'' + p.id + '\')">Aggiungi al basket</button></div>'; // card
+  }
+  if (h == "") { h = "Nessun prodotto trovato."; } // messaggio se vuoto
+  document.getElementById("catalogo").innerHTML = h; // inserisce nella pagina
+}
+
+// Aggiunge un prodotto al basket (o ne aumenta la quantità)
+function aggiungi(id) {
+  var i;
+  for (i = 0; i < carrello.length; i++) {        // già presente?
+    if (carrello[i].id == id) { carrello[i].q++; disegnaCarrello(); return; }
+  }
+  carrello.push({ id: id, q: 1 });               // nuova riga
+  disegnaCarrello();                             // aggiorna il basket
+}
+
+// Cambia la quantità di una riga (+1 / -1); a zero la riga sparisce
+function cambia(id, delta) {
+  var i;
+  for (i = 0; i < carrello.length; i++) {
+    if (carrello[i].id == id) {
+      carrello[i].q += delta;                    // modifica quantità
+      if (carrello[i].q <= 0) { carrello.splice(i, 1); } // rimuove la riga
+      break;
+    }
+  }
+  disegnaCarrello();
+}
+
+// Calcola il totale del basket
+function totale() {
+  var t = 0; var i;
+  for (i = 0; i < carrello.length; i++) { t += trova(carrello[i].id).prezzo * carrello[i].q; } // prezzo x quantità
+  return t;
+}
+
+// Disegna il contenuto del basket
+function disegnaCarrello() {
+  var h = ""; var n = 0; var i;
+  for (i = 0; i < carrello.length; i++) {
+    var p = trova(carrello[i].id);               // prodotto della riga
+    n += carrello[i].q;                          // conta gli articoli
+    h += '<div class="riga"><b>' + p.nome + '</b><br>' + euro(p.prezzo) + ' x ' + carrello[i].q + ' = ' + euro(p.prezzo * carrello[i].q) + '<br><button onclick="cambia(\'' + p.id + '\', -1)">-</button> <button onclick="cambia(\'' + p.id + '\', 1)">+</button></div>'; // riga
+  }
+  if (h == "") { h = "Il basket è vuoto."; }     // messaggio se vuoto
+  document.getElementById("righe").innerHTML = h;               // inserisce le righe
+  document.getElementById("totale").innerHTML = euro(totale()); // mostra il totale
+  document.getElementById("badge").innerHTML = n;               // numero articoli nel bottone
+}
+
+// Apre/chiude il basket su schermi piccoli
+function mostraCarrello() {
+  var c = document.getElementById("carrello");
+  c.className = (c.className == "aperto") ? "" : "aperto"; // alterna la classe
+}
+
+function chiudi(id) { document.getElementById(id).style.display = "none"; } // nasconde una finestra
+
+// Apre la finestra dei dati personali
+function apriCassa() {
+  if (carrello.length == 0) { alert("Il basket è vuoto."); return; } // niente da pagare
+  document.getElementById("d_errore").innerHTML = "";                 // pulisce errori
+  document.getElementById("ovDati").style.display = "flex";           // mostra la finestra
+}
+
+// Controlla i dati e costruisce lo scontrino
+function generaScontrino() {
+  var nome = document.getElementById("d_nome").value;           // legge i campi
+  var cognome = document.getElementById("d_cognome").value;
+  var email = document.getElementById("d_email").value;
+  var indirizzo = document.getElementById("d_indirizzo").value;
+  var citta = document.getElementById("d_citta").value;
+  if (nome.replace(/\s/g, "") == "" || cognome.replace(/\s/g, "") == "" || indirizzo.replace(/\s/g, "") == "" || citta.replace(/\s/g, "") == "") {
+    document.getElementById("d_errore").innerHTML = "Compila nome, cognome, indirizzo e città."; return; // campi vuoti
+  }
+  if (email.indexOf("@") < 1 || email.indexOf(".") == -1) {
+    document.getElementById("d_errore").innerHTML = "Inserisci un'email valida."; return; // email non valida
+  }
+  var d = new Date();                                           // data e ora attuali
+  var data = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear() + " " + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+  var h = "<h2>Scontrino</h2><p>" + data + "<br>" + pulisci(nome) + " " + pulisci(cognome) + "<br>" + pulisci(email) + "<br>" + pulisci(indirizzo) + ", " + pulisci(citta) + '</p><table class="scontrino" style="width:100%">'; // intestazione
+  var i;
+  for (i = 0; i < carrello.length; i++) {
+    var p = trova(carrello[i].id);
+    h += "<tr><td>" + p.nome + " x " + carrello[i].q + '</td><td style="text-align:right">' + euro(p.prezzo * carrello[i].q) + "</td></tr>"; // riga prodotto
+  }
+  h += '<tr><td><b>TOTALE</b></td><td style="text-align:right"><b>' + euro(totale()) + "</b></td></tr></table>"; // totale
+  document.getElementById("contenutoScontrino").innerHTML = h;  // inserisce lo scontrino
+  chiudi("ovDati");                                             // chiude i dati
+  document.getElementById("ovScontrino").style.display = "flex"; // mostra lo scontrino
+}
+
+// ---------- AVVIO: lettura dei due file remoti ----------
+leggiFile("food.json", leggiJson);        // food: JSON
+leggiFile("nonfood.xml", leggiXml);       // non food: XML
+disegnaCarrello();                        // mostra il basket vuoto
+</script>
+</body>
+</html>

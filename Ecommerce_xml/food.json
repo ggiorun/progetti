@@ -1,0 +1,10 @@
+{
+  "prodotti": [
+    { "id": "f1", "nome": "Pomodori San Marzano", "categoria": "Verdure", "prezzo": 3.20, "unita": "kg", "descrizione": "Polpa soda, ideali per sughi e salse.", "emoji": "🍅" },
+    { "id": "f2", "nome": "Zucchine chiare", "categoria": "Verdure", "prezzo": 2.40, "unita": "kg", "descrizione": "Raccolte a mano, tenere e dolci.", "emoji": "🥒" },
+    { "id": "f3", "nome": "Mele Golden", "categoria": "Frutta", "prezzo": 2.10, "unita": "kg", "descrizione": "Croccanti e profumate, dal Trentino.", "emoji": "🍎" },
+    { "id": "f4", "nome": "Quarto posteriore di manzo", "categoria": "Carne", "prezzo": 14.50, "unita": "kg", "descrizione": "Frollatura 21 giorni, taglio da macelleria.", "emoji": "🥩" },
+    { "id": "f5", "nome": "Petto di pollo", "categoria": "Carne", "prezzo": 8.90, "unita": "kg", "descrizione": "Allevamento a terra, senza antibiotici.", "emoji": "🍗" },
+    { "id": "f6", "nome": "Parmigiano Reggiano 24 mesi", "categoria": "Latticini", "prezzo": 3.20, "unita": "etto", "descrizione": "Stagionatura lunga, sapore pieno.", "emoji": "🧀" }
+  ]
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<catalogo>
+  <prodotto>
+    <id>n1</id><nome>Smartphone Aurora X5</nome><categoria>Smartphone</categoria><prezzo>549.00</prezzo><unita>pz</unita><descrizione>Display OLED 6,5 pollici, 256 GB.</descrizione><emoji>📱</emoji>
+  </prodotto>
+  <prodotto>
+    <id>n2</id><nome>Laptop Zenith 14</nome><categoria>Laptop</categoria><prezzo>899.00</prezzo><unita>pz</unita><descrizione>Leggero, 16 GB di RAM, SSD da 512 GB.</descrizione><emoji>💻</emoji>
+  </prodotto>
+  <prodotto>
+    <id>n3</id><nome>Laptop Forge Pro 16</nome><categoria>Laptop</categoria><prezzo>1499.00</prezzo><unita>pz</unita><descrizione>Per grafica e programmazione, scheda dedicata.</descrizione><emoji>🖥️</emoji>
+  </prodotto>
+  <prodotto>
+    <id>n4</id><nome>Motocicletta Roadster 650</nome><categoria>Motocicli</categoria><prezzo>7490.00</prezzo><unita>pz</unita><descrizione>Bicilindrica, 70 CV, ABS e controllo di trazione.</descrizione><emoji>🏍️</emoji>
+  </prodotto>
+  <prodotto>
+    <id>n5</id><nome>Utilitaria Citycar 1.2</nome><categoria>Autoveicoli</categoria><prezzo>14900.00</prezzo><unita>pz</unita><descrizione>Cinque porte, consumi ridotti, ideale in città.</descrizione><emoji>🚗</emoji>
+  </prodotto>
+  <prodotto>
+    <id>n6</id><nome>SUV Terra Hybrid</nome><categoria>Autoveicoli</categoria><prezzo>31500.00</prezzo><unita>pz</unita><descrizione>Ibrido, trazione integrale, sette posti.</descrizione><emoji>🚙</emoji>
+  </prodotto>
+</catalogo>
