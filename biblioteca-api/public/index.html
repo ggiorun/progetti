@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca – Catalogo libri</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1f2328; --muted:#6b6f76; --acc:#2f5d50; --err:#b3261e; --line:#e3e0d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--acc); color:#fff; padding:20px 24px; }
+  header h1 { margin:0; font-size:1.5rem; }
+  header p { margin:4px 0 0; opacity:.85; font-size:.9rem; }
+  main { max-width:1000px; margin:24px auto; padding:0 16px; display:grid; gap:20px; grid-template-columns: 1fr 320px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  h2 { margin:0 0 12px; font-size:1.1rem; }
+  table { width:100%; border-collapse:collapse; font-size:.92rem; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; font-size:.8rem; text-transform:uppercase; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:99px; font-size:.78rem; cursor:pointer; border:none; }
+  .si { background:#dcefe6; color:#1d5a40; } .no { background:#f6dcdc; color:#8a1f1f; }
+  .azioni { white-space:nowrap; }
+  .azioni button { margin-right:4px; }
+  input, button { font:inherit; }
+  input[type=text], input[type=number] { width:100%; padding:8px; border:1px solid var(--line); border-radius:6px; margin:4px 0 10px; }
+  label { font-size:.85rem; color:var(--muted); }
+  button { padding:7px 12px; border-radius:6px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primario { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.elimina { color:var(--err); }
+  .filtro { display:flex; gap:8px; margin-bottom:12px; }
+  .filtro input { margin:0; }
+  #messaggio { min-height:1.2em; font-size:.88rem; margin-top:8px; }
+  #messaggio.errore { color:var(--err); } #messaggio.ok { color:var(--acc); }
+  .vuoto { color:var(--muted); text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 Catalogo della biblioteca</h1>
+  <p>Interfaccia web per la Biblioteca API (GET, POST, PUT, PATCH, DELETE su <code>/libri</code>)</p>
+</header>
+
+<main>
+  <section>
+    <h2>Libri</h2>
+    <div class="filtro">
+      <input type="text" id="filtroAutore" placeholder="Filtra per autore (es. eco)">
+      <button id="btnFiltra">Filtra</button>
+      <button id="btnTutti">Tutti</button>
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>Titolo</th><th>Autore</th><th>Anno</th><th>Disponibile</th><th></th></tr></thead>
+      <tbody id="righe"></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2 id="titoloForm">Aggiungi un libro</h2>
+    <form id="form">
+      <input type="hidden" id="idLibro">
+      <label for="titolo">Titolo</label>
+      <input type="text" id="titolo">
+      <label for="autore">Autore</label>
+      <input type="text" id="autore">
+      <label for="anno">Anno</label>
+      <input type="number" id="anno">
+      <label><input type="checkbox" id="disponibile" checked> Disponibile</label>
+      <div style="margin-top:12px">
+        <button type="submit" class="primario" id="btnSalva">Aggiungi</button>
+        <button type="button" id="btnAnnulla" hidden>Annulla</button>
+      </div>
+      <div id="messaggio"></div>
+    </form>
+  </section>
+</main>
+
+<script>
+  // Indirizzo dell'API.
+  // - Se la pagina è servita dal server Express (localhost o Render) basta '' (stesso indirizzo).
+  // - Se la pagina è su GitHub Pages, inserire qui l'URL del server pubblicato,
+  //   es. 'https://biblioteca-api.onrender.com'
+  const API_ONLINE = '';
+  const API = location.hostname.endsWith('github.io') ? API_ONLINE : '';
+
+  const $ = id => document.getElementById(id);
+  let libri = [];
+
+  function mostraMessaggio(testo, tipo) {
+    $('messaggio').textContent = testo;
+    $('messaggio').className = tipo;
+  }
+
+  // Esegue una richiesta e restituisce { status, dati }
+  async function richiesta(metodo, percorso, body) {
+    const opzioni = { method: metodo, headers: {} };
+    if (body !== undefined) {
+      opzioni.headers['Content-Type'] = 'application/json';
+      opzioni.body = JSON.stringify(body);
+    }
+    const risposta = await fetch(API + percorso, opzioni);
+    const dati = risposta.status === 204 ? null : await risposta.json();
+    return { status: risposta.status, dati };
+  }
+
+  function testoErrore(dati) {
+    return dati.dettagli ? dati.dettagli.join(' · ') : dati.errore;
+  }
+
+  function escape(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  }
+
+  async function caricaLibri(autore = '') {
+    try {
+      const percorso = autore ? '/libri?autore=' + encodeURIComponent(autore) : '/libri';
+      const { dati } = await richiesta('GET', percorso);
+      libri = dati;
+      disegnaTabella();
+    } catch {
+      $('righe').innerHTML = '<tr><td colspan="6" class="vuoto">Impossibile contattare l\'API. Il server è avviato?</td></tr>';
+    }
+  }
+
+  function disegnaTabella() {
+    if (libri.length === 0) {
+      $('righe').innerHTML = '<tr><td colspan="6" class="vuoto">Nessun libro trovato</td></tr>';
+      return;
+    }
+    $('righe').innerHTML = libri.map(l => `
+      <tr>
+        <td>${l.id}</td>
+        <td>${escape(l.titolo)}</td>
+        <td>${escape(l.autore)}</td>
+        <td>${l.anno}</td>
+        <td><button class="badge ${l.disponibile ? 'si' : 'no'}" title="Clic per cambiare (PATCH)"
+              onclick="cambiaDisponibile(${l.id}, ${!l.disponibile})">${l.disponibile ? 'Sì' : 'No'}</button></td>
+        <td class="azioni">
+          <button onclick="modifica(${l.id})">Modifica</button>
+          <button class="elimina" onclick="elimina(${l.id})">Elimina</button>
+        </td>
+      </tr>`).join('');
+  }
+
+  // PATCH: aggiorna solo il campo disponibile
+  async function cambiaDisponibile(id, valore) {
+    const { status, dati } = await richiesta('PATCH', '/libri/' + id, { disponibile: valore });
+    if (status === 200) caricaLibri($('filtroAutore').value);
+    else mostraMessaggio(testoErrore(dati), 'errore');
+  }
+
+  // DELETE
+  async function elimina(id) {
+    if (!confirm('Eliminare il libro ' + id + '?')) return;
+    const { status, dati } = await richiesta('DELETE', '/libri/' + id);
+    if (status === 204) { mostraMessaggio('Libro eliminato', 'ok'); caricaLibri($('filtroAutore').value); }
+    else mostraMessaggio(testoErrore(dati), 'errore');
+  }
+
+  // Carica i dati di un libro nel form per modificarlo con PUT
+  function modifica(id) {
+    const l = libri.find(x => x.id === id);
+    $('idLibro').value = l.id;
+    $('titolo').value = l.titolo;
+    $('autore').value = l.autore;
+    $('anno').value = l.anno;
+    $('disponibile').checked = l.disponibile;
+    $('titoloForm').textContent = 'Modifica libro #' + l.id;
+    $('btnSalva').textContent = 'Salva modifiche';
+    $('btnAnnulla').hidden = false;
+    mostraMessaggio('', '');
+  }
+
+  function resetForm() {
+    $('form').reset();
+    $('idLibro').value = '';
+    $('titoloForm').textContent = 'Aggiungi un libro';
+    $('btnSalva').textContent = 'Aggiungi';
+    $('btnAnnulla').hidden = true;
+  }
+
+  // POST (nuovo libro) oppure PUT (modifica)
+  $('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const libro = {
+      titolo: $('titolo').value,
+      autore: $('autore').value,
+      anno: $('anno').value === '' ? undefined : Number($('anno').value),
+      disponibile: $('disponibile').checked
+    };
+    const id = $('idLibro').value;
+    const { status, dati } = id
+      ? await richiesta('PUT', '/libri/' + id, libro)
+      : await richiesta('POST', '/libri', libro);
+
+    if (status === 200 || status === 201) {
+      mostraMessaggio(status === 201 ? 'Libro aggiunto (id ' + dati.id + ')' : 'Libro aggiornato', 'ok');
+      resetForm();
+      caricaLibri($('filtroAutore').value);
+    } else {
+      mostraMessaggio(testoErrore(dati), 'errore');
+    }
+  });
+
+  $('btnAnnulla').addEventListener('click', () => { resetForm(); mostraMessaggio('', ''); });
+  $('btnFiltra').addEventListener('click', () => caricaLibri($('filtroAutore').value));
+  $('btnTutti').addEventListener('click', () => { $('filtroAutore').value = ''; caricaLibri(); });
+  $('filtroAutore').addEventListener('keydown', e => { if (e.key === 'Enter') caricaLibri(e.target.value); });
+
+  caricaLibri();
+</script>
+</body>
+</html>
